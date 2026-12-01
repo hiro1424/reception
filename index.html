@@ -12,12 +12,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <style>
-#idle{background:var(--blue);color:#fff;align-items:center;justify-content:center;text-align:center;padding:5vh 6vw}
-#idle .name{font-size:clamp(24px,4vw,40px);font-weight:700;opacity:.9}
-#idle .clock{font-size:clamp(72px,16vw,180px);font-weight:900;line-height:1.05;margin:2vh 0 1vh;font-variant-numeric:tabular-nums}
-#idle .date{font-size:clamp(20px,3vw,30px);opacity:.85}
-#idle .touch{margin-top:7vh;display:flex;flex-direction:column;align-items:center;gap:20px}
-#idle .touch b{font-size:clamp(28px,5vw,48px);font-weight:900}
+#idle{background:var(--blue);color:#fff;align-items:center;justify-content:center;text-align:center;padding:12vh 6vw 6vh}
+#idle .top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px max(3vw,20px);font-size:clamp(18px,2.4vw,26px);font-weight:700}
+#idle .name{opacity:.92}
+#idle .when{opacity:.85;font-variant-numeric:tabular-nums;white-space:nowrap}
+#idle .msg{font-size:clamp(34px,5.4vw,62px);font-weight:900;line-height:1.4;max-width:20em;text-wrap:balance;margin:0 0 6vh;white-space:pre-line}
+.callbig{display:inline-flex;align-items:center;gap:20px;background:var(--coral);color:#fff;border-radius:999px;padding:0 clamp(40px,6vw,72px);min-height:clamp(110px,15vh,160px);font-size:clamp(32px,4.8vw,56px);font-weight:900;box-shadow:0 8px 0 #b8452a;transition:transform .08s}
+.callbig:active{transform:translateY(5px);box-shadow:0 3px 0 #b8452a}
+.callbig svg{width:clamp(44px,5.4vw,64px);height:clamp(44px,5.4vw,64px);flex:none}
+.more{margin-top:5vh;min-height:64px;padding:0 32px;border-radius:999px;border:2px solid rgba(255,255,255,.55);color:#fff;font-size:clamp(20px,2.4vw,26px);font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(14px,2vw,28px)}
 .item{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:clamp(22px,3vw,36px);text-align:left;display:flex;gap:22px;align-items:center;min-height:200px;box-shadow:0 6px 0 var(--line);transition:transform .08s}
 .item:active{transform:translateY(4px);box-shadow:0 2px 0 var(--line)}
@@ -69,13 +72,10 @@
 <body>
 
 <section id="idle" class="screen on">
-  <div class="name" id="idleName"></div>
-  <div class="clock" id="clock">--:--</div>
-  <div class="date" id="date"></div>
-  <div class="touch">
-    <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a2 2 0 0 1 4 0v5"/><path d="M13 10V8.5a2 2 0 0 1 4 0V11"/><path d="M17 10.5a2 2 0 0 1 4 0V15a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.6-2.2L4.6 16a1.9 1.9 0 0 1 2.9-2.5L9 15"/></svg></div>
-    <b>画面にさわってください</b>
-  </div>
+  <div class="top"><span class="name" id="idleName"></span><span class="when"><span id="date"></span>　<span id="clock">--:--</span></span></div>
+  <p class="msg" id="topMsg"></p>
+  <button class="callbig" id="topCall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span id="topCallLabel">スタッフを呼ぶ</span></button>
+  <button class="more" id="topMore">ほかのご案内を見る</button>
 </section>
 
 <section id="menu" class="screen">
@@ -118,6 +118,10 @@
       <label class="fl">クリニック名<input id="aName"></label>
       <label class="fl">呼び出し場所の名前（通知に表示）<input id="aPlace"></label>
     </div>
+    <h2>トップ画面</h2>
+    <label class="fl">トップ画面の案内文<textarea id="aTop" rows="3"></textarea></label>
+    <p class="hint">改行するとそのまま改行されます。画面の空いている所をタップすると、この文を読み上げます。「スタッフを呼ぶ」ボタンの文字は、下のメニュー欄「スタッフ呼び出し」で変えられます。</p>
+    <label class="chk"><input type="checkbox" id="aMore"> トップ画面に「ほかのご案内を見る」ボタンを出す（MRIの案内などへ進めます）</label>
     <label class="fl">通知のチャンネル名（ntfy の topic）<input id="aTopic" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <p class="hint">変えた場合は、スタッフのスマホの ntfy アプリにも同じ名前を登録し直してください。</p>
     <div class="row2">
@@ -219,7 +223,7 @@ const SPEECH_DEFAULT = {
   callError: 'スタッフを呼べませんでした。お近くのスタッフにお声がけください。'
 };
 const SPEECH_LABEL = {
-  welcome: '最初のあいさつ（待機画面をタップしたとき）',
+  welcome: '案内メニューを開いたとき',
   callSent: 'スタッフに通知を送ったとき',
   callAck: 'スタッフが「向かいます」を押したとき',
   callWait: 'しばらく応答がないとき',
@@ -240,8 +244,14 @@ function chime(done) {
 }
 
 /* ---------- メニュー・案内 ---------- */
+const TOP_DEFAULT = 'スタッフが案内しますので、おかけになってお待ちください';
+const topText = () => (C.topMessage ?? TOP_DEFAULT) || TOP_DEFAULT;
 function render() {
   $('idleName').textContent = C.clinicName; $('menuName').textContent = C.clinicName;
+  $('topMsg').textContent = topText();
+  const callItem = C.menu.find(m => m.type === 'call');
+  $('topCallLabel').textContent = (callItem && callItem.title) || 'スタッフを呼ぶ';
+  $('topMore').hidden = C.showMenuButton !== true || !C.menu.some(m => m.type === 'guide');
   $('grid').innerHTML = C.menu.map((m, i) => `<button class="item ${m.type === 'call' ? 'callme' : ''}" data-i="${i}">
   <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[m.type] || ICON.guide}</svg></span>
   <span><b>${esc(m.title)}</b><small>${esc(m.sub)}</small></span></button>`).join('');
@@ -360,7 +370,13 @@ function goFull() {
   if (!f) return false;
   try { const p = f.call(r); if (p && p.catch) p.catch(() => {}); return true } catch (e) { return false }
 }
-$('idle').addEventListener('click', () => { if (cur !== 'idle' || Date.now() < ignoreUntil) return; if (C.autoFullscreen !== false) goFull(); show('menu'); say('welcome') });
+$('idle').addEventListener('click', e => {
+  if (cur !== 'idle' || Date.now() < ignoreUntil) return;
+  if (C.autoFullscreen !== false) goFull();
+  if (e.target.closest('#topCall')) { callStaff(); return }
+  if (e.target.closest('#topMore')) { show('menu'); say('welcome'); return }
+  speak(topText()); // 画面のほかの場所をタップしたら、案内文を読み上げる
+});
 document.addEventListener('click', e => {
   const it = e.target.closest('.item[data-i]');
   if (it) { const m = C.menu[+it.dataset.i]; m.type === 'call' ? callStaff() : openGuide(m); return }
@@ -390,6 +406,7 @@ function openAdmin() {
   $('aTopic').value = draft.topic || ''; $('aIdle').value = draft.idleSeconds; $('aWait').value = draft.waitSeconds;
   $('aPin').value = draft.pin || '';
   $('aFull').checked = draft.autoFullscreen !== false;
+  $('aTop').value = draft.topMessage ?? TOP_DEFAULT; $('aMore').checked = draft.showMenuButton === true;
   draft.voice = Object.assign({ name: '', rate: 0.95, pitch: 1.1 }, draft.voice || {});
   draft.speech = Object.assign({}, SPEECH_DEFAULT, draft.speech || {}); renderSpeechEd();
   fillVoices(); $('aRate').value = draft.voice.rate; $('aPitch').value = draft.voice.pitch; showVoiceVals();
@@ -464,6 +481,7 @@ $('aSave').addEventListener('click', () => {
   draft.waitSeconds = Math.min(900, Math.max(30, parseInt($('aWait').value, 10) || BASE.waitSeconds));
   draft.pin = $('aPin').value.trim();
   draft.autoFullscreen = $('aFull').checked;
+  draft.topMessage = $('aTop').value.trim() || TOP_DEFAULT; draft.showMenuButton = $('aMore').checked;
   draft.voice = { name: $('aVoice').value, rate: +$('aRate').value, pitch: +$('aPitch').value };
   draft.menu.forEach(m => { if (!m.title) m.title = '（名前なし）' });
   C = draft; draft = JSON.parse(JSON.stringify(C)); render();
