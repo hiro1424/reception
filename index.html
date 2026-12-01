@@ -139,8 +139,8 @@
       <label class="fl">高さ <span id="aPitchV"></span><input id="aPitch" type="range" min="0.8" max="1.5" step="0.05"></label>
     </div>
     <div class="actions" style="margin-top:0"><button class="sbtn" id="aTry">▶ 試しに聞く</button></div>
-    <h2>読み上げる言葉</h2>
-    <p class="hint">空欄にすると、その場面では読み上げません。画面に出る文字は変わりません。</p>
+    <h2>スタッフ呼び出しの文言（画面の文字と読み上げ）</h2>
+    <p class="hint">場面ごとに、画面に出る見出し・説明と、読み上げる言葉を変えられます。読み上げを空欄にすると、その場面では読み上げません。</p>
     <div id="aSpeech"></div>
     <h2>メニュー</h2>
     <p class="hint">手順は1行に1つ。「見出し|説明」と書くと説明を分けられます。行の頭に「・」を付けると、すぐ上の手順の一覧（金属類など）になります。</p>
@@ -223,12 +223,23 @@ const SPEECH_DEFAULT = {
   callError: 'スタッフを呼べませんでした。お近くのスタッフにお声がけください。'
 };
 const SPEECH_LABEL = {
-  welcome: '案内メニューを開いたとき',
+  welcome: '案内メニュー（MRIなど）を開いたとき',
   callSent: 'スタッフに通知を送ったとき',
   callAck: 'スタッフが「向かいます」を押したとき',
   callWait: 'しばらく応答がないとき',
   callError: '通知を送れなかったとき'
 };
+/* 呼び出し画面に出る文字（設定画面で変更できる） */
+const SCREEN_DEFAULT = {
+  send: { t: 'スタッフを呼んでいます', b: 'そのまま少々お待ちください' },
+  sent: { t: 'スタッフに知らせました', b: 'まもなくスタッフが参ります。そのまま少々お待ちください。' },
+  ack: { t: 'スタッフが向かっています', b: 'おかけになってお待ちください。' },
+  wait: { t: 'お待たせしています', b: 'もう一度呼ぶか、お近くのスタッフにお声がけください。' },
+  error: { t: 'スタッフを呼べませんでした', b: 'インターネットにつながっていない可能性があります。お近くのスタッフにお声がけください。' }
+};
+const SCREEN_LABEL = { send: '「スタッフを呼ぶ」を押した直後', sent: 'スタッフに通知を送ったとき', ack: 'スタッフが「向かいます」を押したとき', wait: 'しばらく応答がないとき', error: '通知を送れなかったとき' };
+const SPEECH_OF = { sent: 'callSent', ack: 'callAck', wait: 'callWait', error: 'callError' };
+const scr = k => Object.assign({}, SCREEN_DEFAULT[k], (C.screen || {})[k] || {});
 const phrase = k => { const sp = C.speech || {}; return k in sp ? sp[k] : SPEECH_DEFAULT[k] };
 const say = k => speak(phrase(k));
 let actx = null;
@@ -284,6 +295,7 @@ function stopListen() {
   if (listener) { try { listener.close() } catch (e) {} listener = null }
   if (waitTimer) { clearTimeout(waitTimer); waitTimer = null }
 }
+function setCallK(state) { const x = scr(state); setCall(state, x.t, x.b) }
 function setCall(state, title, text) {
   callState = state;
   $('callRing').classList.toggle('done', state === 'ack');
@@ -328,7 +340,7 @@ function listenAck(since, onAck) {
 }
 async function callStaff(force) {
   show('calling'); acked = false;
-  setCall('send', 'スタッフを呼んでいます', 'そのまま少々お待ちください');
+  setCallK('send');
   chime();
   // 連打で通知が何度も飛ばないように
   let since;
@@ -336,24 +348,24 @@ async function callStaff(force) {
   else {
     try { since = await sendCall(); lastSent = Date.now() }
     catch (e) {
-      setCall('error', 'スタッフを呼べませんでした', 'インターネットにつながっていない可能性があります。お近くのスタッフにお声がけください。');
+      setCallK('error');
       say('callError'); return;
     }
   }
   if (cur !== 'calling') return;
-  setCall('sent', 'スタッフに知らせました', 'まもなくスタッフが参ります。そのまま少々お待ちください。');
+  setCallK('sent');
   say('callSent');
   stopListen();
   listener = listenAck(since, () => {
     if (acked || cur !== 'calling') return; acked = true;
     stopListen(); chime(true);
-    setCall('ack', 'スタッフが向かっています', 'おかけになってお待ちください。');
+    setCallK('ack');
     say('callAck');
     lastAct = Date.now();
   });
   waitTimer = setTimeout(() => {
     if (cur === 'calling' && !acked) {
-      setCall('wait', 'お待たせしています', 'もう一度呼ぶか、お近くのスタッフにお声がけください。');
+      setCallK('wait');
       say('callWait'); lastAct = Date.now();
     }
   }, C.waitSeconds * 1000);
@@ -408,7 +420,9 @@ function openAdmin() {
   $('aFull').checked = draft.autoFullscreen !== false;
   $('aTop').value = draft.topMessage ?? TOP_DEFAULT; $('aMore').checked = draft.showMenuButton === true;
   draft.voice = Object.assign({ name: '', rate: 0.95, pitch: 1.1 }, draft.voice || {});
-  draft.speech = Object.assign({}, SPEECH_DEFAULT, draft.speech || {}); renderSpeechEd();
+  draft.speech = Object.assign({}, SPEECH_DEFAULT, draft.speech || {});
+  const ds = draft.screen || {}; draft.screen = {}; Object.keys(SCREEN_DEFAULT).forEach(k => draft.screen[k] = Object.assign({}, SCREEN_DEFAULT[k], ds[k] || {}));
+  renderSpeechEd();
   fillVoices(); $('aRate').value = draft.voice.rate; $('aPitch').value = draft.voice.pitch; showVoiceVals();
   renderMenuEd(); show('admin');
 }
@@ -444,10 +458,17 @@ function withDraftVoice(fn) {
   try { fn() } finally { C.voice = keep }
 }
 function renderSpeechEd() {
-  $('aSpeech').innerHTML = Object.keys(SPEECH_DEFAULT).map(k => `<label class="fl">${esc(SPEECH_LABEL[k])}
-    <span class="sprow"><textarea data-sp="${k}" rows="2">${esc(k in draft.speech ? draft.speech[k] : SPEECH_DEFAULT[k])}</textarea><button type="button" class="sbtn" data-sptry="${k}" aria-label="聞く">▶</button></span></label>`).join('');
+  const spRow = k => `<span class="sprow"><textarea data-sp="${k}" rows="2">${esc(k in draft.speech ? draft.speech[k] : SPEECH_DEFAULT[k])}</textarea><button type="button" class="sbtn" data-sptry="${k}" aria-label="聞く">▶</button></span>`;
+  $('aSpeech').innerHTML = Object.keys(SCREEN_DEFAULT).map(k => `<div class="ed"><div class="ed-h"><b>${esc(SCREEN_LABEL[k])}</b></div>
+    <label class="fl">画面の見出し<input data-sc="${k}" data-f="t" value="${esc(draft.screen[k].t)}"></label>
+    <label class="fl">画面の説明<textarea data-sc="${k}" data-f="b" rows="2">${esc(draft.screen[k].b)}</textarea></label>
+    ${SPEECH_OF[k] ? `<label class="fl">読み上げる言葉${spRow(SPEECH_OF[k])}</label>` : ''}</div>`).join('')
+    + `<div class="ed"><div class="ed-h"><b>${esc(SPEECH_LABEL.welcome)}</b></div><label class="fl">読み上げる言葉${spRow('welcome')}</label></div>`;
 }
-$('aSpeech').addEventListener('input', e => { const t = e.target.closest('[data-sp]'); if (t) draft.speech[t.dataset.sp] = t.value });
+$('aSpeech').addEventListener('input', e => {
+  const t = e.target.closest('[data-sp]'); if (t) draft.speech[t.dataset.sp] = t.value;
+  const c = e.target.closest('[data-sc]'); if (c) draft.screen[c.dataset.sc][c.dataset.f] = c.value;
+});
 $('aSpeech').addEventListener('click', e => {
   const b = e.target.closest('[data-sptry]'); if (!b) return; e.preventDefault();
   const t = draft.speech[b.dataset.sptry]; withDraftVoice(() => t ? speak(t, true) : toast('空欄なので読み上げません'));
@@ -481,6 +502,7 @@ $('aSave').addEventListener('click', () => {
   draft.waitSeconds = Math.min(900, Math.max(30, parseInt($('aWait').value, 10) || BASE.waitSeconds));
   draft.pin = $('aPin').value.trim();
   draft.autoFullscreen = $('aFull').checked;
+  Object.keys(SCREEN_DEFAULT).forEach(k => { if (!String(draft.screen[k].t || '').trim()) draft.screen[k].t = SCREEN_DEFAULT[k].t });
   draft.topMessage = $('aTop').value.trim() || TOP_DEFAULT; draft.showMenuButton = $('aMore').checked;
   draft.voice = { name: $('aVoice').value, rate: +$('aRate').value, pitch: +$('aPitch').value };
   draft.menu.forEach(m => { if (!m.title) m.title = '（名前なし）' });
